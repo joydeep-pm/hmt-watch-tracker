@@ -17,6 +17,11 @@ on:
           - dry-run
           - test-notification
           - find-chat-id
+      duration:
+        description: "Loop duration in seconds for scan (0 = single pass)"
+        required: false
+        default: "0"
+        type: string
 
 concurrency:
   group: hmt-watch-tracker
@@ -30,7 +35,7 @@ jobs:
     name: "HMT Tracker | ${{ github.event_name }} | ${{ inputs.mode || 'scan' }}"
     if: github.event_name == 'workflow_dispatch' || vars.HMT_SCHEDULE_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
 
     steps:
       - name: Checkout code
@@ -71,11 +76,15 @@ jobs:
           HMT_PROXY_URL: ${{ secrets.HMT_PROXY_URL }}
         run: |
           MODE="${{ inputs.mode || 'scan' }}"
+          LOOP_ARGS=""
           SCHED_FLAG=""
           if [ "${{ github.event_name }}" = "schedule" ]; then
             SCHED_FLAG="--scheduled"
+            LOOP_ARGS="--interval 30 --duration 510"
+          elif [ "$MODE" = "scan" ] && [ "${{ inputs.duration || '0' }}" != "0" ]; then
+            LOOP_ARGS="--interval 30 --duration ${{ inputs.duration }}"
           fi
-          python cloud_scan.py "$MODE" --watchlist watchlist.json --state .state/state.json $SCHED_FLAG
+          python cloud_scan.py "$MODE" --watchlist watchlist.json --state .state/state.json $SCHED_FLAG $LOOP_ARGS
 
       - name: Persist state to tracker-state branch
         if: (inputs.mode || 'scan') == 'scan' && steps.scan.outcome == 'success'

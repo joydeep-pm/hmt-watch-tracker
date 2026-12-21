@@ -1,12 +1,12 @@
 {
-  "listing_first": true,
+  "listing_first": false,
   "listing_url": "https://www.hmtwatches.in/hmt_premium_watches",
   "active_hours_ist": {
     "enabled": true,
     "start": "09:00",
     "end": "22:00"
   },
-  "min_delay_sec": 1.5,
+  "min_delay_sec": 1.0,
   "cooldown_minutes": 30,
   "notify_on_coming_soon": false,
   "notify_on_price_drop": true,

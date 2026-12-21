@@ -67,13 +67,13 @@ Run checks automatically in the cloud and get instant restock pings straight to 
    - Run `test-notification` to confirm your phone receives a ping.
    - Run `dry-run` to inspect stock status in the job summary without changing state.
    - Run `scan` once to initialize the `tracker-state` branch.
-4. **Enable automatic scheduling** (every 10 min during `09:00–22:00 IST`):
+4. **Enable automatic scheduling** (continuous **Loop Mode** — checks every ~30s inside each 8.5-min run, fired every 10 min during `09:00–22:00 IST`):
    - Go to **Settings → Secrets and variables → Actions → Variables** and create `HMT_SCHEDULE_ENABLED` = `true` (set to `false` anytime to pause).
-   - *Billing note:* Standard GitHub Actions runners are free on public repositories; on private repositories, check your monthly included minutes before enabling frequent schedules (or widen the cron in `.github/workflows/hmt_tracker.yml`).
+   - *Billing note:* Standard GitHub Actions runners are free on public repositories; on private repositories, check your monthly included minutes before enabling frequent schedules.
 
-*Local CLI equivalent:*
+*Local CLI / Termux / VPS continuous loop (lowest latency from India):*
 ```bash
-python cloud_scan.py dry-run
+python cloud_scan.py scan --interval 25 --duration 0
 ```
 
 ---

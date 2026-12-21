@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import json
 import os
+import random
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -221,6 +222,9 @@ async def run_cloud(
     watchlist_path: Path = DEFAULT_WATCHLIST_PATH,
     state_path: Path = DEFAULT_STATE_PATH,
     is_scheduled: bool = False,
+    loop_interval_sec: float = 0.0,
+    loop_duration_sec: float = 0.0,
+    max_passes: Optional[int] = None,
     scraper: Optional[HMTScraper] = None,
     notifier: Optional[Notifier] = None,
 ) -> int:
@@ -338,7 +342,7 @@ async def run_cloud(
 
         listing_first = bool(config.get("listing_first", True))
         listing_url = validate_hmt_url(config.get("listing_url") or f"{HMT_BASE_URL}/hmt_premium_watches")
-        min_delay_sec = max(0.5, float(config.get("min_delay_sec", 1.5)))
+        min_delay_sec = max(0.0, float(config.get("min_delay_sec", 1.0)))
         cooldown_min = max(5, min(240, int(config.get("cooldown_minutes", 30))))
         notify_coming_soon = bool(config.get("notify_on_coming_soon", False))
         notify_price_drop = bool(config.get("notify_on_price_drop", True))
@@ -349,9 +353,15 @@ async def run_cloud(
         alerts_triggered: list[str] = []
         alert_failures = 0
         watches_state: dict[str, Any] = state["watches"]
+        passes_completed = 0
+        rate_limited_hit = False
+        stop_note: Optional[str] = None
+        started_monotonic = time.monotonic()
+        is_loop = (not dry_run) and (loop_interval_sec > 0 or loop_duration_sec > 0 or (max_passes is not None and max_passes > 1))
 
         async def trip_cooldown(reason: str, retry_after_sec: Optional[int]) -> None:
-            nonlocal alert_failures
+            nonlocal alert_failures, rate_limited_hit
+            rate_limited_hit = True
             wait_sec = retry_after_sec if retry_after_sec is not None else cooldown_min * 60
             state["cooldown_until"] = datetime.fromtimestamp(time.time() + wait_sec, tz=timezone.utc).isoformat(timespec="seconds")
             state["cooldown_reason"] = reason
@@ -365,134 +375,166 @@ async def run_cloud(
                     res = await dispatch_alert(notifier, channels, "error", title, msg, severity="warning", dry_run=dry_run)
                     alert_failures += sum(1 for r in res if not r["ok"])
 
-        # 3. Listing-first pass (1 request to check many watches)
-        to_confirm: list[dict[str, Any]] = []
-        if listing_first and len(active_watches) >= 2:
-            scan = await scraper.scan_catalog(url=listing_url, limit=120, proxy_url=proxy_url, rotate_ua=True)
-            requests_made += 1
-            if scan.rate_limited:
-                await trip_cooldown(scan.error or f"HTTP {scan.http_status}", scan.retry_after_sec)
-                if not dry_run:
-                    state["last_run_at"] = _utc_now_iso()
-                    save_state(state, state_path)
-                _write_step_summary(build_summary_markdown(mode, rows, alerts_triggered, requests_made, requests_saved, note=scan.error))
-                return 0
+        while True:
+            pass_rows: list[dict[str, Any]] = []
+            # 3. Listing-first pass (optional, 1 request to check many watches)
+            to_confirm: list[dict[str, Any]] = []
+            if listing_first and len(active_watches) >= 2:
+                scan = await scraper.scan_catalog(url=listing_url, limit=120, proxy_url=proxy_url, rotate_ua=True)
+                requests_made += 1
+                if scan.rate_limited:
+                    await trip_cooldown(scan.error or f"HTTP {scan.http_status}", scan.retry_after_sec)
+                    stop_note = scan.error
+                    if not dry_run:
+                        state["last_run_at"] = _utc_now_iso()
+                        save_state(state, state_path)
+                    break
 
-            by_pid: dict[str, CatalogItem] = {}
-            by_url: dict[str, CatalogItem] = {}
-            for item in scan.items:
-                if item.product_id:
-                    by_pid[item.product_id] = item
-                by_url[item.url.rstrip("/")] = item
+                by_pid: dict[str, CatalogItem] = {}
+                by_url: dict[str, CatalogItem] = {}
+                for item in scan.items:
+                    if item.product_id:
+                        by_pid[item.product_id] = item
+                    by_url[item.url.rstrip("/")] = item
 
-            now_iso = _utc_now_iso()
-            for entry in active_watches:
+                now_iso = _utc_now_iso()
+                for entry in active_watches:
+                    key = _watch_key(entry)
+                    prev = watches_state.get(key) or {}
+                    pid = extract_product_id_from_url(entry["url"])
+                    match = (by_pid.get(pid) if pid else None) or by_url.get(entry["url"].rstrip("/"))
+
+                    if (
+                        match is not None
+                        and match.status == "out_of_stock"
+                        and prev.get("last_confirmed_status") == "out_of_stock"
+                        and (match.price is None or prev.get("price") is None or match.price == prev.get("price"))
+                    ):
+                        requests_saved += 1
+                        prev["last_checked_at"] = now_iso
+                        prev["name"] = prev.get("name") or entry.get("name") or match.name
+                        watches_state[key] = prev
+                        pass_rows.append(
+                            {
+                                "name": prev["name"],
+                                "status": "out_of_stock",
+                                "price": prev.get("price") or match.price,
+                                "source": "listing",
+                                "note": "Unchanged — skipped detail page",
+                            }
+                        )
+                    else:
+                        to_confirm.append(entry)
+            else:
+                to_confirm = list(active_watches)
+
+            # 4. Confirm individual product pages
+            for idx, entry in enumerate(to_confirm):
+                parsed = await scraper.fetch_watch(entry["url"], proxy_url=proxy_url, rotate_ua=True)
+                requests_made += 1
+
+                if parsed.rate_limited:
+                    await trip_cooldown(parsed.error or f"HTTP {parsed.http_status}", parsed.retry_after_sec)
+                    stop_note = parsed.error
+                    pass_rows.append({"name": entry.get("name") or entry["url"], "status": "unknown", "price": None, "source": "detail", "note": parsed.error})
+                    break
+
                 key = _watch_key(entry)
-                prev = watches_state.get(key) or {}
-                pid = extract_product_id_from_url(entry["url"])
-                match = (by_pid.get(pid) if pid else None) or by_url.get(entry["url"].rstrip("/"))
+                prev = dict(watches_state.get(key) or {})
+                prev_status = prev.get("last_confirmed_status")
+                prev_price = prev.get("price")
+                name = entry.get("name") or parsed.name or prev.get("name") or entry["url"]
+                now_iso = _utc_now_iso()
 
-                if (
-                    match is not None
-                    and match.status == "out_of_stock"
-                    and prev.get("last_confirmed_status") == "out_of_stock"
-                    and (match.price is None or prev.get("price") is None or match.price == prev.get("price"))
-                ):
-                    requests_saved += 1
-                    prev["last_checked_at"] = now_iso
-                    prev["name"] = prev.get("name") or entry.get("name") or match.name
-                    watches_state[key] = prev
-                    rows.append(
-                        {
-                            "name": prev["name"],
-                            "status": "out_of_stock",
-                            "price": prev.get("price") or match.price,
-                            "source": "listing",
-                            "note": "Unchanged — skipped detail page",
-                        }
-                    )
-                else:
-                    to_confirm.append(entry)
-        else:
-            to_confirm = list(active_watches)
+                if parsed.error:
+                    pass_rows.append({"name": name, "status": prev_status or "unknown", "price": prev_price, "source": "detail", "note": parsed.error})
+                    continue
 
-        # 4. Confirm individual product pages only when needed
-        for idx, entry in enumerate(to_confirm):
-            parsed = await scraper.fetch_watch(entry["url"], proxy_url=proxy_url, rotate_ua=True)
-            requests_made += 1
+                # Clear cooldown alert flag once healthy traffic resumes
+                state["cooldown_alert_sent"] = False
 
-            if parsed.rate_limited:
-                await trip_cooldown(parsed.error or f"HTTP {parsed.http_status}", parsed.retry_after_sec)
-                rows.append({"name": entry.get("name") or entry["url"], "status": "unknown", "price": None, "source": "detail", "note": parsed.error})
+                prev["name"] = name
+                prev["url"] = entry["url"]
+                prev["last_checked_at"] = now_iso
+                price_dropped = False
+                if parsed.price is not None:
+                    if prev_price is not None and parsed.price < float(prev_price):
+                        price_dropped = True
+                    prev["price"] = parsed.price
+
+                note = parsed.reason
+                price_text = f"₹{int(parsed.price):,}" if parsed.price else "MRP N/A"
+
+                if parsed.status in ("in_stock", "out_of_stock", "coming_soon"):
+                    prev["last_confirmed_status"] = parsed.status
+                    if parsed.status == "in_stock" and prev_status != "in_stock":
+                        title = f"IN STOCK: {name}"
+                        msg = f"{name} is now available to buy! Price: {price_text}. ({parsed.reason})"
+                        alerts_triggered.append(title)
+                        if channels:
+                            res = await dispatch_alert(notifier, channels, "restock", title, msg, url=entry["url"], severity="success", dry_run=dry_run)
+                            alert_failures += sum(1 for r in res if not r["ok"])
+                    elif parsed.status == "coming_soon" and prev_status != "coming_soon" and notify_coming_soon:
+                        title = f"Coming Soon: {name}"
+                        msg = f"{name} switched to Coming Soon. Price: {price_text}."
+                        alerts_triggered.append(title)
+                        if channels:
+                            res = await dispatch_alert(notifier, channels, "coming_soon", title, msg, url=entry["url"], severity="warning", dry_run=dry_run)
+                            alert_failures += sum(1 for r in res if not r["ok"])
+
+                if price_dropped and notify_price_drop:
+                    target = entry.get("target_price")
+                    if target is None or (parsed.price is not None and parsed.price <= float(target)):
+                        title = f"Price Drop: {name}"
+                        msg = f"Dropped from ₹{int(float(prev_price)):,} to {price_text}."
+                        alerts_triggered.append(title)
+                        if channels:
+                            res = await dispatch_alert(notifier, channels, "price_drop", title, msg, url=entry["url"], severity="warning", dry_run=dry_run)
+                            alert_failures += sum(1 for r in res if not r["ok"])
+
+                watches_state[key] = prev
+                pass_rows.append({"name": name, "status": parsed.status, "price": parsed.price, "source": "detail", "note": note})
+
+                if idx < len(to_confirm) - 1 and min_delay_sec > 0:
+                    await asyncio.sleep(min_delay_sec)
+
+            rows = pass_rows
+            passes_completed += 1
+            state["initialized"] = True
+            state["last_run_at"] = _utc_now_iso()
+            if not dry_run:
+                save_state(state, state_path)
+
+            if rate_limited_hit or not is_loop:
+                break
+            if max_passes is not None and passes_completed >= max_passes:
+                break
+            if is_scheduled and not is_in_active_hours(_active_hours_settings(config)):
+                stop_note = "Reached end of IST active hours window."
                 break
 
-            key = _watch_key(entry)
-            prev = dict(watches_state.get(key) or {})
-            prev_status = prev.get("last_confirmed_status")
-            prev_price = prev.get("price")
-            name = entry.get("name") or parsed.name or prev.get("name") or entry["url"]
-            now_iso = _utc_now_iso()
+            base_wait = max(0.0, float(loop_interval_sec))
+            jitter = base_wait * 0.2
+            sleep_sec = max(0.0, base_wait + random.uniform(-jitter, jitter))
+            if loop_duration_sec > 0:
+                elapsed = time.monotonic() - started_monotonic
+                remaining = loop_duration_sec - elapsed
+                # Avoid starting a pass if we don't have time left
+                if remaining <= max(sleep_sec, 10.0):
+                    break
+            if sleep_sec > 0:
+                await asyncio.sleep(sleep_sec)
 
-            if parsed.error:
-                rows.append({"name": name, "status": prev_status or "unknown", "price": prev_price, "source": "detail", "note": parsed.error})
-                continue
-
-            # Clear cooldown alert flag once healthy traffic resumes
-            state["cooldown_alert_sent"] = False
-
-            prev["name"] = name
-            prev["url"] = entry["url"]
-            prev["last_checked_at"] = now_iso
-            price_dropped = False
-            if parsed.price is not None:
-                if prev_price is not None and parsed.price < float(prev_price):
-                    price_dropped = True
-                prev["price"] = parsed.price
-
-            note = parsed.reason
-            price_text = f"₹{int(parsed.price):,}" if parsed.price else "MRP N/A"
-
-            if parsed.status in ("in_stock", "out_of_stock", "coming_soon"):
-                prev["last_confirmed_status"] = parsed.status
-                if parsed.status == "in_stock" and prev_status != "in_stock":
-                    title = f"IN STOCK: {name}"
-                    msg = f"{name} is now available to buy! Price: {price_text}. ({parsed.reason})"
-                    alerts_triggered.append(title)
-                    if channels:
-                        res = await dispatch_alert(notifier, channels, "restock", title, msg, url=entry["url"], severity="success", dry_run=dry_run)
-                        alert_failures += sum(1 for r in res if not r["ok"])
-                elif parsed.status == "coming_soon" and prev_status != "coming_soon" and notify_coming_soon:
-                    title = f"Coming Soon: {name}"
-                    msg = f"{name} switched to Coming Soon. Price: {price_text}."
-                    alerts_triggered.append(title)
-                    if channels:
-                        res = await dispatch_alert(notifier, channels, "coming_soon", title, msg, url=entry["url"], severity="warning", dry_run=dry_run)
-                        alert_failures += sum(1 for r in res if not r["ok"])
-
-            if price_dropped and notify_price_drop:
-                target = entry.get("target_price")
-                if target is None or (parsed.price is not None and parsed.price <= float(target)):
-                    title = f"Price Drop: {name}"
-                    msg = f"Dropped from ₹{int(float(prev_price)):,} to {price_text}."
-                    alerts_triggered.append(title)
-                    if channels:
-                        res = await dispatch_alert(notifier, channels, "price_drop", title, msg, url=entry["url"], severity="warning", dry_run=dry_run)
-                        alert_failures += sum(1 for r in res if not r["ok"])
-
-            watches_state[key] = prev
-            rows.append({"name": name, "status": parsed.status, "price": parsed.price, "source": "detail", "note": note})
-
-            if idx < len(to_confirm) - 1:
-                await asyncio.sleep(min_delay_sec)
-
-        state["initialized"] = True
-        state["last_run_at"] = _utc_now_iso()
-        if not dry_run:
-            save_state(state, state_path)
-
-        note_text = "Dry run — state not saved, alerts not sent." if dry_run else None
-        if not channels and not dry_run:
-            note_text = "No notification secrets set yet (alerts logged to summary only)."
+        note_parts: list[str] = []
+        if is_loop:
+            note_parts.append(f"Loop mode: completed {passes_completed} pass(es).")
+        if stop_note:
+            note_parts.append(stop_note)
+        if dry_run:
+            note_parts.append("Dry run — state not saved, alerts not sent.")
+        elif not channels:
+            note_parts.append("No notification secrets set yet (alerts logged to summary only).")
+        note_text = " ".join(note_parts) if note_parts else None
         _write_step_summary(build_summary_markdown(mode, rows, alerts_triggered, requests_made, requests_saved, note=note_text))
         return 1 if alert_failures > 0 else 0
     finally:
@@ -506,6 +548,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--watchlist", type=Path, default=DEFAULT_WATCHLIST_PATH)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE_PATH)
     parser.add_argument("--scheduled", action="store_true", help="Respect active_hours_ist gate")
+    parser.add_argument("--interval", type=float, default=0.0, help="Seconds between passes in loop mode (0 = single pass)")
+    parser.add_argument("--duration", type=float, default=0.0, help="Max loop duration in seconds (0 = unlimited when --interval > 0)")
     args = parser.parse_args(argv)
     return asyncio.run(
         run_cloud(
@@ -513,6 +557,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             watchlist_path=args.watchlist,
             state_path=args.state,
             is_scheduled=args.scheduled,
+            loop_interval_sec=args.interval,
+            loop_duration_sec=args.duration,
         )
     )
 
