@@ -230,6 +230,34 @@ async def run_cloud(
     notifier = notifier or Notifier(_NullDB())  # type: ignore[arg-type]
 
     try:
+        if mode == "find-chat-id":
+            tg_token = (
+                os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+                or os.environ.get("TELEGRAM_TOKEN", "").strip()
+            )
+            if not tg_token:
+                _write_step_summary(
+                    "## Find Telegram Chat ID\n- Missing `TELEGRAM_BOT_TOKEN` (or `TELEGRAM_TOKEN`) secret."
+                )
+                return 1
+            res = await notifier.fetch_telegram_chat_ids(tg_token)
+            if not res.get("ok"):
+                _write_step_summary(f"## Find Telegram Chat ID\n- Failed: {res.get('error')}")
+                return 1
+            chats = res.get("chats") or []
+            if not chats:
+                _write_step_summary(
+                    "## Find Telegram Chat ID\n"
+                    "- No messages found yet. Open your bot in Telegram, tap **Start**, send `hi`, and re-run `find-chat-id`."
+                )
+                return 1
+            lines = ["## Found Telegram Chat ID(s)", ""]
+            for c in chats:
+                lines.append(f"- **Chat ID:** `{c['chat_id']}` ({c['type']} — {c['label']})")
+            lines.append("\nCopy the numeric Chat ID above into repository secret **`TELEGRAM_CHAT_ID`**.")
+            _write_step_summary("\n".join(lines) + "\n")
+            return 0
+
         if mode == "test-notification":
             if not channels:
                 _write_step_summary(
@@ -474,7 +502,7 @@ async def run_cloud(
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Zero-device HMT Watch Tracker runner")
-    parser.add_argument("mode", nargs="?", default="scan", choices=["scan", "dry-run", "test-notification"])
+    parser.add_argument("mode", nargs="?", default="scan", choices=["scan", "dry-run", "test-notification", "find-chat-id"])
     parser.add_argument("--watchlist", type=Path, default=DEFAULT_WATCHLIST_PATH)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE_PATH)
     parser.add_argument("--scheduled", action="store_true", help="Respect active_hours_ist gate")
