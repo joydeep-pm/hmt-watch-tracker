@@ -82,7 +82,10 @@ def channels_from_env() -> list[dict[str, Any]]:
     """Build notification channels from GitHub Actions Secrets / env vars."""
     channels: list[dict[str, Any]] = []
 
-    tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_token = (
+        os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        or os.environ.get("TELEGRAM_TOKEN", "").strip()
+    )
     tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if tg_token and tg_chat:
         channels.append(
