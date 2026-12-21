@@ -70,6 +70,12 @@
       "name": "HMT Kohinoor Quartz B1 Dark Blue Sunray",
       "priority": "high",
       "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-154-hmt-stellar-dass-04-turquoise-blue",
+      "name": "HMT Stellar DASS 04 Turquoise Blue (Open Heart)",
+      "priority": "high",
+      "enabled": true
     }
   ]
 }
