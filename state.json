@@ -3,74 +3,74 @@
   "cooldown_reason": null,
   "cooldown_until": null,
   "initialized": true,
-  "last_run_at": "2026-12-21T20:39:42+00:00",
+  "last_run_at": "2026-12-21T20:50:03+00:00",
   "version": 1,
   "watches": {
     "pid:1098": {
-      "last_checked_at": "2026-12-21T20:39:24+00:00",
+      "last_checked_at": "2026-12-21T20:49:43+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Maroon",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1098-hmt-kohinoor-quartz-b1-maroon"
     },
     "pid:1101": {
-      "last_checked_at": "2026-12-21T20:39:26+00:00",
+      "last_checked_at": "2026-12-21T20:49:45+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Dark Blue Matte",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1101-hmt-kohinoor-quartz-b1-dark-blue-matte"
     },
     "pid:1103": {
-      "last_checked_at": "2026-12-21T20:39:28+00:00",
+      "last_checked_at": "2026-12-21T20:49:47+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Grey",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1103-hmt-kohinoor-quartz-b1-grey"
     },
     "pid:1104": {
-      "last_checked_at": "2026-12-21T20:39:30+00:00",
+      "last_checked_at": "2026-12-21T20:49:49+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Yellow",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1104-hmt-kohinoor-quartz-b1-yellow"
     },
     "pid:1108": {
-      "last_checked_at": "2026-12-21T20:39:32+00:00",
+      "last_checked_at": "2026-12-21T20:49:51+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Light Blue Sunray",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1108-hmt-kohinoor-quartz-b1-light-blue-sunray"
     },
     "pid:1111": {
-      "last_checked_at": "2026-12-21T20:39:34+00:00",
+      "last_checked_at": "2026-12-21T20:49:53+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Green (HQ)",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1111-hmt-kohinoor-quartz-b1-green-hq"
     },
     "pid:1112": {
-      "last_checked_at": "2026-12-21T20:39:36+00:00",
+      "last_checked_at": "2026-12-21T20:49:55+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Pink Sunray",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1112-hmt-kohinoor-quartz-b1-pink-sunray"
     },
     "pid:1148": {
-      "last_checked_at": "2026-12-21T20:39:38+00:00",
+      "last_checked_at": "2026-12-21T20:49:57+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Silver",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1148-hmt-kohinoor-quartz-b1-silver"
     },
     "pid:1153": {
-      "last_checked_at": "2026-12-21T20:39:40+00:00",
+      "last_checked_at": "2026-12-21T20:49:59+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Black",
       "price": 2899.0,
       "url": "https://www.hmtwatches.in/product-1153-hmt-kohinoor-quartz-b1-black"
     },
     "pid:1171": {
-      "last_checked_at": "2026-12-21T20:39:42+00:00",
+      "last_checked_at": "2026-12-21T20:50:01+00:00",
       "last_confirmed_status": "out_of_stock",
       "name": "HMT Kohinoor Quartz B1 Dark Blue Sunray",
       "price": 2899.0,
@@ -82,6 +82,13 @@
       "name": "HMT Men's Tareeq Automatic SS White",
       "price": 11599.0,
       "url": "https://www.hmtwatches.in/product-1223-hmt-mens-tareeq-automatic-ss-white"
+    },
+    "pid:154": {
+      "last_checked_at": "2026-12-21T20:50:03+00:00",
+      "last_confirmed_status": "out_of_stock",
+      "name": "HMT Stellar DASS 04 Turquoise Blue (Open Heart)",
+      "price": 14499.0,
+      "url": "https://www.hmtwatches.in/product-154-hmt-stellar-dass-04-turquoise-blue"
     },
     "pid:686": {
       "last_checked_at": "2026-12-21T18:49:29+00:00",
