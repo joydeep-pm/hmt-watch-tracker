@@ -1,0 +1,9 @@
+services:
+  hmt-tracker:
+    build: .
+    container_name: hmt-watch-tracker
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+
+# Local tracker database & runtime data
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Testing & packaging
+.pytest_cache/
+dist/
+build/
+*.spec
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

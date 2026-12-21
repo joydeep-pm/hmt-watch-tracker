@@ -1,0 +1,16 @@
+{
+  "name": "HMT Watch Tracker",
+  "short_name": "HMT Tracker",
+  "description": "Self-hosted HMT Watches restock monitor with proxy rotation and instant alerts.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f3ee",
+  "theme_color": "#1b5e43",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%231b5e43'/%3E%3Ccircle cx='96' cy='96' r='50' fill='none' stroke='%23f6f4ef' stroke-width='12'/%3E%3Cpath d='M96 64v32l22 14' fill='none' stroke='%23f6f4ef' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

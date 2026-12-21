@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HMT Watch Tracker — Self-Hosted Restock Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b5e43'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23f6f4ef' stroke-width='2'/%3E%3Cpath d='M16 11v5l3.5 2' fill='none' stroke='%23f6f4ef' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <meta name="theme-color" content="#1b5e43" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="HMT Tracker" />
+  <meta name="description" content="Self-hosted cross-platform HMT Watches restock monitor with proxy rotation, Telegram/Discord/ntfy alerts, and live check history." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="8"></circle>
+            <path d="M12 7v5l3.5 2"></path>
+            <path d="M9 2h6"></path>
+            <path d="M9 22h6"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>HMT Watch Tracker</strong>
+          <span>Self-Hosted Monitor v1.0</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="watchlist" id="nav-watchlist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span>Watchlist</span>
+          <span class="nav-badge" id="badge-watches">0</span>
+        </button>
+
+        <button class="nav-item" data-view="catalog" id="nav-catalog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Catalog &amp; Presets</span>
+        </button>
+
+        <button class="nav-item" data-view="proxies" id="nav-proxies">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+          <span>Proxies &amp; IP</span>
+          <span class="nav-badge" id="badge-proxies">0</span>
+        </button>
+
+        <button class="nav-item" data-view="alerts" id="nav-alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Alerts &amp; Channels</span>
+          <span class="nav-badge" id="badge-channels">0</span>
+        </button>
+
+        <button class="nav-item" data-view="logs" id="nav-logs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Logs &amp; Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="engine-toggle">
+          <div class="engine-state">
+            <span class="status-dot" id="engine-dot"></span>
+            <span id="engine-label">Polling Paused</span>
+          </div>
+          <label class="switch" title="Toggle background polling">
+            <input type="checkbox" id="toggle-polling" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="sidebar-meta" id="sidebar-meta">
+          Next check: —<br />
+          Mode: Direct (Local IP)
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 class="page-title" id="page-title">Watchlist</h1>
+            <p class="page-subtitle" id="page-subtitle">Track official hmtwatches.in stock drops locally with proxy rotation</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="route-chip" id="route-chip" title="Active request route">
+            IP: <strong id="chip-ip">Local</strong>
+          </div>
+          <button class="btn" id="btn-check-all">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Check All
+          </button>
+          <button class="btn btn-primary" id="btn-open-add-watch">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Watch
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="activity-banner hidden" id="activity-banner">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="activity-text">Checking watch availability…</span>
+        </div>
+
+        <!-- VIEW 1: Watchlist -->
+        <section id="view-watchlist">
+          <div class="stats-strip">
+            <div class="stat-tile">
+              <div class="stat-label">Tracked Watches</div>
+              <div class="stat-value" id="stat-total">0</div>
+              <div class="stat-note" id="stat-active-note">0 active</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">In Stock</div>
+              <div class="stat-value green" id="stat-instock">0</div>
+              <div class="stat-note">Ready to buy</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Out of Stock</div>
+              <div class="stat-value red" id="stat-oos">0</div>
+              <div class="stat-note" id="stat-coming-note">0 coming soon</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Restocks Caught</div>
+              <div class="stat-value amber" id="stat-restocks">0</div>
+              <div class="stat-note" id="stat-error-note">0 check errors</div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="filter-tabs" role="tablist" aria-label="Filter watches by status">
+              <button class="filter-tab active" data-filter="all">All</button>
+              <button class="filter-tab" data-filter="in_stock">In Stock</button>
+              <button class="filter-tab" data-filter="out_of_stock">Out of Stock</button>
+              <button class="filter-tab" data-filter="coming_soon">Coming Soon</button>
+              <button class="filter-tab" data-filter="unknown">Unchecked</button>
+            </div>
+            <div class="toolbar-right">
+              <input class="input search-input" type="search" id="watch-search" placeholder="Filter by model, dial, ID…" />
+              <div class="filter-tabs" aria-label="Display layout">
+                <button class="filter-tab active" data-layout="cards" id="layout-cards">Cards</button>
+                <button class="filter-tab" data-layout="table" id="layout-table">Table</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="watchlist-container"></div>
+        </section>
+
+        <!-- VIEW 2: Catalog & Presets -->
+        <section id="view-catalog" class="hidden">
+          <div class="section-stack">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Popular HMT Presets</h2>
+                  <p class="panel-desc">Verified canonical product URLs on hmtwatches.in for one-click tracking</p>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="preset-grid" id="presets-grid"></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Live Catalog Scanner</h2>
+                  <p class="panel-desc">Scan an HMT listing page to discover watches and add them to your watchlist</p>
+                </div>
+              </div>
+              <div class="panel-body">
+                <form id="catalog-scan-form" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                  <select class="select" id="catalog-source-select" style="width:210px;"></select>
+                  <input class="input" type="url" id="catalog-url-input" placeholder="https://www.hmtwatches.in/hmt_premium_watches" style="flex:1; min-width:240px;" required />
+                  <button type="submit" class="btn btn-primary" id="btn-scan-catalog">Scan Catalog</button>
+                </form>
+                <div id="catalog-results"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: Proxies & IP -->
+        <section id="view-proxies" class="hidden">
+          <div class="section-stack">
+            <div>
+              <h2 class="panel-title" style="margin-bottom:10px;">Routing Mode</h2>
+              <div class="mode-grid" id="proxy-mode-grid">
+                <button class="mode-card" data-mode="direct">
+                  <strong>Direct (Local IP)</strong>
+                  <span>Uses your computer's own IP address with zero proxy overhead.</span>
+                </button>
+                <button class="mode-card" data-mode="round_robin">
+                  <strong>Round-Robin</strong>
+                  <span>Cycles evenly across all enabled proxies for every check.</span>
+                </button>
+                <button class="mode-card" data-mode="random">
+                  <strong>Random Pool</strong>
+                  <span>Picks a random enabled proxy per request to spread traffic.</span>
+                </button>
+                <button class="mode-card" data-mode="failover">
+                  <strong>Smart Failover</strong>
+                  <span>Prefers fastest healthy proxy and switches automatically on error.</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="split-grid">
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2 class="panel-title">Local IP Check</h2>
+                    <p class="panel-desc">Verify your direct public exit IP and connection latency</p>
+                  </div>
+                  <button class="btn btn-sm" id="btn-test-direct">Check My IP</button>
+                </div>
+                <div class="panel-body">
+                  <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px;">
+                    <div>
+                      <div class="stat-label">Detected Exit IP</div>
+                      <div class="stat-value mono" style="font-size:22px;" id="direct-ip-value">Not checked</div>
+                    </div>
+                    <div id="direct-ip-latency" class="mono" style="color:var(--ink-muted); font-size:12.5px;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2 class="panel-title">Add Proxies</h2>
+                    <p class="panel-desc">Supports HTTP, HTTPS, SOCKS5, and <code>host:port:user:pass</code></p>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <form id="proxy-bulk-form">
+                    <textarea class="textarea" id="proxy-bulk-input" placeholder="http://user:pass@1.2.3.4:8080&#10;socks5://127.0.0.1:9050&#10;198.51.100.10:8000:myuser:mypass"></textarea>
+                    <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+                      <button type="submit" class="btn btn-primary btn-sm">Import Proxies</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Proxy Pool</h2>
+                  <p class="panel-desc">Health status, exit IPs, and latency for each configured proxy</p>
+                </div>
+                <button class="btn btn-sm" id="btn-test-all-proxies">Test All Proxies</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Label</th>
+                      <th>Endpoint (Masked)</th>
+                      <th>Status</th>
+                      <th>Exit IP</th>
+                      <th>Latency</th>
+                      <th>OK / Fail</th>
+                      <th>Enabled</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="proxies-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: Alerts & Channels -->
+        <section id="view-alerts" class="hidden">
+          <div class="section-stack">
+            <div class="split-grid">
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2 class="panel-title">Desktop &amp; Alert Rules</h2>
+                    <p class="panel-desc">Choose when and how restock alerts fire</p>
+                  </div>
+                  <button class="btn btn-sm btn-primary" id="btn-simulate-alert">Simulate Restock</button>
+                </div>
+                <div class="panel-body" id="alert-rules-body">
+                  <div class="toggle-row">
+                    <div><strong>Restock Alerts</strong><small>Notify immediately when a watch flips to In Stock</small></div>
+                    <label class="switch"><input type="checkbox" data-setting="notify_on_restock" /><span class="slider"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div><strong>Coming Soon Alerts</strong><small>Notify when status changes to Coming Soon</small></div>
+                    <label class="switch"><input type="checkbox" data-setting="notify_on_coming_soon" /><span class="slider"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div><strong>Price Drop Alerts</strong><small>Notify when MRP drops (or hits your target price)</small></div>
+                    <label class="switch"><input type="checkbox" data-setting="notify_on_price_drop" /><span class="slider"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div><strong>Error Streak Alerts</strong><small>Alert after repeated failed checks on a watch</small></div>
+                    <label class="switch"><input type="checkbox" data-setting="notify_on_error_streak" /><span class="slider"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div><strong>Browser Desktop Notification</strong><small>Show native OS toast while this tab is open</small></div>
+                    <label class="switch"><input type="checkbox" id="toggle-desktop-notify" data-setting="desktop_notify" /><span class="slider"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div><strong>Chime Sound Alert</strong><small>Play a crisp double chime when a restock arrives</small></div>
+                    <label class="switch"><input type="checkbox" data-setting="sound_alert" /><span class="slider"></span></label>
+                  </div>
+                  <div class="toggle-row">
+                    <div><strong>Quiet Hours (IST)</strong><small>Silence external notifications overnight</small></div>
+                    <label class="switch"><input type="checkbox" data-setting="quiet_hours_enabled" /><span class="slider"></span></label>
+                  </div>
+                  <div style="display:flex; gap:10px; align-items:center; padding-top:8px;">
+                    <div class="field" style="flex:1;">
+                      <label for="quiet-start">Quiet Start</label>
+                      <input class="input mono" type="time" id="quiet-start" data-setting="quiet_hours_start" />
+                    </div>
+                    <div class="field" style="flex:1;">
+                      <label for="quiet-end">Quiet End</label>
+                      <input class="input mono" type="time" id="quiet-end" data-setting="quiet_hours_end" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <div>
+                    <h2 class="panel-title">Add Notification Channel</h2>
+                    <p class="panel-desc">Telegram, Discord, ntfy.sh push, or custom Webhook</p>
+                  </div>
+                </div>
+                <div class="panel-body">
+                  <form id="channel-create-form" class="form-grid">
+                    <div class="field">
+                      <label for="ch-type">Channel Type</label>
+                      <select class="select" id="ch-type">
+                        <option value="telegram">Telegram Bot</option>
+                        <option value="discord">Discord Webhook</option>
+                        <option value="ntfy">ntfy.sh Push</option>
+                        <option value="webhook">Generic Webhook (JSON)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="ch-name">Label</label>
+                      <input class="input" id="ch-name" placeholder="My Phone Telegram" required />
+                    </div>
+                    <div id="ch-dynamic-fields" class="field full"></div>
+                    <div class="field full" style="flex-direction:row; justify-content:space-between; align-items:center; gap:14px; padding-top:4px;">
+                      <small id="ch-help-text" style="line-height:1.4;">Create a bot via @BotFather, send /start, then click Detect Chat ID.</small>
+                      <button type="submit" class="btn btn-primary btn-sm" style="flex-shrink:0;">Add Channel</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Configured Channels</h2>
+                  <p class="panel-desc">Secrets are stored locally in SQLite and masked in the interface</p>
+                </div>
+                <button class="btn btn-sm" id="btn-simulate-all-channels">Send Test Restock to All</button>
+              </div>
+              <div class="panel-body">
+                <div id="channels-list" class="split-grid"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: Logs & Settings -->
+        <section id="view-logs" class="hidden">
+          <div class="section-stack">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Polling &amp; Anti-Block Settings</h2>
+                  <p class="panel-desc">Tune check cadence, random jitter, retries, and backup your watchlist</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <a class="btn btn-sm" href="/api/watches/export" download="hmt-watchlist.json">Export JSON</a>
+                  <label class="btn btn-sm" style="cursor:pointer;">
+                    Import JSON
+                    <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" />
+                  </label>
+                </div>
+              </div>
+              <div class="panel-body">
+                <form id="settings-form" class="form-grid">
+                  <div class="field">
+                    <label for="set-interval">Default Poll Interval (seconds)</label>
+                    <input class="input mono" type="number" min="30" max="86400" id="set-interval" data-setting="poll_interval_sec" />
+                    <small>Recommended: 120–300s to avoid IP rate-limiting.</small>
+                  </div>
+                  <div class="field">
+                    <label for="set-jitter">Random Jitter (%)</label>
+                    <input class="input mono" type="number" min="0" max="50" id="set-jitter" data-setting="jitter_pct" />
+                    <small>Adds randomness so requests don't look robotic.</small>
+                  </div>
+                  <div class="field">
+                    <label for="set-timeout">Request Timeout (seconds)</label>
+                    <input class="input mono" type="number" min="5" max="60" id="set-timeout" data-setting="request_timeout_sec" />
+                  </div>
+                  <div class="field">
+                    <label for="set-delay">Delay Between Watches (ms)</label>
+                    <input class="input mono" type="number" min="200" max="10000" id="set-delay" data-setting="min_delay_ms" />
+                  </div>
+                  <div class="field">
+                    <label for="set-retries">Max Retries on Transient Error</label>
+                    <input class="input mono" type="number" min="0" max="5" id="set-retries" data-setting="max_retries" />
+                  </div>
+                  <div class="field">
+                    <label for="set-streak">Error Streak Alert Threshold</label>
+                    <input class="input mono" type="number" min="1" max="50" id="set-streak" data-setting="error_streak_threshold" />
+                  </div>
+                  <div class="field full">
+                    <div class="toggle-row" style="border:none; padding:4px 0;">
+                      <div><strong>Rotate Browser User-Agent</strong><small>Randomly rotates between modern Windows/macOS/Linux browser headers</small></div>
+                      <label class="switch"><input type="checkbox" data-setting="rotate_user_agent" /><span class="slider"></span></label>
+                    </div>
+                  </div>
+                  <div class="field full" style="align-items:flex-end;">
+                    <button type="submit" class="btn btn-primary">Save Settings</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Activity Log</h2>
+                  <p class="panel-desc">Restocks, status changes, price drops, and system notifications</p>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <select class="select" id="events-filter" style="width:150px;">
+                    <option value="all">All Events</option>
+                    <option value="restock">Restocks</option>
+                    <option value="coming_soon">Coming Soon</option>
+                    <option value="price_drop">Price Drops</option>
+                    <option value="sold_out">Sold Out</option>
+                    <option value="error">Errors</option>
+                    <option value="system">System</option>
+                  </select>
+                  <button class="btn btn-sm btn-danger" id="btn-clear-events">Clear Log</button>
+                </div>
+              </div>
+              <div class="event-list" id="events-list"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Watch Modal -->
+  <div class="backdrop hidden" id="watch-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="watch-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="watch-modal-title">Add Watch</h3>
+        <button class="btn btn-ghost btn-icon" id="btn-close-watch-modal" aria-label="Close">✕</button>
+      </div>
+      <form id="watch-form">
+        <div class="modal-body">
+          <input type="hidden" id="wf-id" />
+          <div class="form-grid">
+            <div class="field full">
+              <label for="wf-url">HMT Product URL</label>
+              <input class="input" type="url" id="wf-url" placeholder="https://www.hmtwatches.in/product-1098-hmt-kohinoor-quartz-b1-maroon" required />
+              <small>Copy any watch product link directly from hmtwatches.in</small>
+            </div>
+            <div class="field full">
+              <label for="wf-name">Display Name (optional)</label>
+              <input class="input" type="text" id="wf-name" placeholder="Auto-filled from URL or product page" />
+            </div>
+            <div class="field">
+              <label for="wf-priority">Priority</label>
+              <select class="select" id="wf-priority">
+                <option value="high">High</option>
+                <option value="normal" selected>Normal</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="wf-target-price">Target Price ₹ (optional)</label>
+              <input class="input mono" type="number" min="0" step="1" id="wf-target-price" placeholder="Alert if ≤ this price" />
+            </div>
+            <div class="field">
+              <label for="wf-interval">Custom Interval (sec)</label>
+              <input class="input mono" type="number" min="15" max="86400" id="wf-interval" placeholder="Leave blank for global" />
+            </div>
+            <div class="field">
+              <label for="wf-proxy">Proxy Override</label>
+              <select class="select" id="wf-proxy">
+                <option value="">Use global routing mode</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="wf-notes">Notes (optional)</label>
+              <input class="input" type="text" id="wf-notes" placeholder="e.g. Gift for dad, wait for sunray dial" />
+            </div>
+            <div class="field full" id="wf-check-now-wrap">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:500;">
+                <input type="checkbox" id="wf-check-now" checked />
+                Check live stock immediately after adding
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" id="btn-cancel-watch-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-watch">Save Watch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Watch History Drawer -->
+  <div class="backdrop drawer-backdrop hidden" id="history-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="history-drawer-title">
+    <div class="drawer">
+      <div class="modal-header">
+        <div>
+          <h3 id="history-drawer-title">Check History</h3>
+          <div id="history-drawer-subtitle" style="font-size:12px; color:var(--ink-secondary); margin-top:2px;"></div>
+        </div>
+        <button class="btn btn-ghost btn-icon" id="btn-close-history-drawer" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" style="padding:0;" id="history-drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
