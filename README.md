@@ -53,6 +53,29 @@ iOS doesn't allow Python apps to run reliably 24/7 in the background. The best p
 2. Add **Telegram Bot** or **ntfy.sh** in **Alerts & Channels** for instant mobile push notifications with a direct buy link.
 3. Open the dashboard URL in your phone browser and **Add to Home Screen** (PWA enabled).
 
+### Zero-Device Option (GitHub Actions — No PC, No Pi, No Termux)
+Run checks automatically in the cloud and get instant restock pings straight to your phone using [`watchlist.json`](watchlist.json) and [`.github/workflows/hmt_tracker.yml`](.github/workflows/hmt_tracker.yml).
+
+1. **Add notification Secrets** in your GitHub repo (**Settings → Secrets and variables → Actions → Secrets**):
+   - **Telegram:** `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
+   - **Discord:** `DISCORD_WEBHOOK_URL`
+   - **ntfy.sh (mobile push):** `NTFY_TOPIC` (and optional `NTFY_SERVER`, `NTFY_TOKEN`)
+   - **Generic Webhook:** `GENERIC_WEBHOOK_URL` (and optional `GENERIC_WEBHOOK_AUTH`)
+   - **Optional Proxy:** `HMT_PROXY_URL` (`http://user:pass@host:port`, `socks5://...`, or `host:port:user:pass`)
+2. **Edit [`watchlist.json`](watchlist.json)** right from the GitHub app/web UI to add or remove watch URLs and adjust `listing_first`, `active_hours_ist` (default `09:00–22:00 IST`), or `cooldown_minutes`.
+3. **Test manually** under **Actions → HMT Watch Tracker → Run workflow**:
+   - Run `test-notification` to confirm your phone receives a ping.
+   - Run `dry-run` to inspect stock status in the job summary without changing state.
+   - Run `scan` once to initialize the `tracker-state` branch.
+4. **Enable automatic scheduling** (every 10 min during `09:00–22:00 IST`):
+   - Go to **Settings → Secrets and variables → Actions → Variables** and create `HMT_SCHEDULE_ENABLED` = `true` (set to `false` anytime to pause).
+   - *Billing note:* Standard GitHub Actions runners are free on public repositories; on private repositories, check your monthly included minutes before enabling frequent schedules (or widen the cron in `.github/workflows/hmt_tracker.yml`).
+
+*Local CLI equivalent:*
+```bash
+python cloud_scan.py dry-run
+```
+
 ---
 
 ## Features

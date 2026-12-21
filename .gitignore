@@ -9,6 +9,7 @@ env/
 
 # Local tracker database & runtime data
 data/
+.state/
 *.db
 *.db-shm
 *.db-wal

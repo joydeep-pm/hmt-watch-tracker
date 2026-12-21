@@ -1,0 +1,102 @@
+name: HMT Watch Tracker
+
+on:
+  schedule:
+    # Every 10 minutes at offset slots covering 09:00–22:00 IST (03:30–16:30 UTC).
+    # Exact IST window is enforced inside cloud_scan.py using watchlist.json.
+    - cron: "3-59/10 3-16 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode"
+        required: true
+        default: "scan"
+        type: choice
+        options:
+          - scan
+          - dry-run
+          - test-notification
+
+concurrency:
+  group: hmt-watch-tracker
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  monitor:
+    name: "HMT Tracker | ${{ github.event_name }} | ${{ inputs.mode || 'scan' }}"
+    if: github.event_name == 'workflow_dispatch' || vars.HMT_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Checkout persistent state branch (tracker-state)
+        run: |
+          git config user.name "hmt-tracker-bot"
+          git config user.email "hmt-tracker-bot@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin tracker-state >/dev/null 2>&1; then
+            git fetch origin tracker-state:tracker-state
+            git worktree add .state tracker-state
+          else
+            mkdir -p .state
+          fi
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install --quiet -r requirements.txt
+
+      - name: Run cloud stock check
+        id: scan
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          GENERIC_WEBHOOK_URL: ${{ secrets.GENERIC_WEBHOOK_URL }}
+          GENERIC_WEBHOOK_AUTH: ${{ secrets.GENERIC_WEBHOOK_AUTH }}
+          HMT_PROXY_URL: ${{ secrets.HMT_PROXY_URL }}
+        run: |
+          MODE="${{ inputs.mode || 'scan' }}"
+          SCHED_FLAG=""
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SCHED_FLAG="--scheduled"
+          fi
+          python cloud_scan.py "$MODE" --watchlist watchlist.json --state .state/state.json $SCHED_FLAG
+
+      - name: Persist state to tracker-state branch
+        if: (inputs.mode || 'scan') == 'scan' && steps.scan.outcome == 'success'
+        run: |
+          if [ ! -f .state/state.json ]; then
+            echo "No state file written; skipping commit."
+            exit 0
+          fi
+          if git worktree list | grep -q " \.state "; then
+            cd .state
+            if git diff --quiet state.json; then
+              echo "State unchanged; nothing to push."
+              exit 0
+            fi
+            git add state.json
+            git commit -m "Update tracker state [skip ci]"
+            git push origin tracker-state
+          else
+            cp .state/state.json /tmp/hmt_state.json
+            git checkout --orphan tracker-state
+            git rm -rf . >/dev/null 2>&1 || true
+            cp /tmp/hmt_state.json state.json
+            git add state.json
+            git commit -m "Initialize tracker state [skip ci]"
+            git push origin tracker-state
+          fi

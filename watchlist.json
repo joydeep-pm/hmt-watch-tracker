@@ -1,0 +1,45 @@
+{
+  "listing_first": true,
+  "listing_url": "https://www.hmtwatches.in/hmt_premium_watches",
+  "active_hours_ist": {
+    "enabled": true,
+    "start": "09:00",
+    "end": "22:00"
+  },
+  "min_delay_sec": 1.5,
+  "cooldown_minutes": 30,
+  "notify_on_coming_soon": false,
+  "notify_on_price_drop": true,
+  "watches": [
+    {
+      "url": "https://www.hmtwatches.in/product-1098-hmt-kohinoor-quartz-b1-maroon",
+      "name": "HMT Kohinoor Quartz B1 Maroon",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-986-hmt-kohinoor-automatic-maroon",
+      "name": "HMT Kohinoor Automatic Maroon",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-1223-hmt-mens-tareeq-automatic-ss-white",
+      "name": "HMT Men's Tareeq Automatic SS White",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-686-hmt-tareeq-quartz-turquoise-blue",
+      "name": "HMT Tareeq Quartz Turquoise Blue",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-687-hmt-tareeq-quartz-sunray-blue",
+      "name": "HMT Tareeq Quartz Sunray Blue",
+      "priority": "high",
+      "enabled": true
+    }
+  ]
+}
