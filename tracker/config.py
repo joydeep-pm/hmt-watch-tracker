@@ -44,6 +44,11 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "quiet_hours_enabled": "false",
     "quiet_hours_start": "23:00",
     "quiet_hours_end": "08:00",
+    "active_hours_enabled": "false",
+    "active_hours_start": "09:00",
+    "active_hours_end": "22:00",
+    "cooldown_minutes": "30",
+    "listing_first_mode": "false",
     "catalog_auto_scan": "false",
     "catalog_scan_url": f"{HMT_BASE_URL}/hmt_premium_watches",
 }

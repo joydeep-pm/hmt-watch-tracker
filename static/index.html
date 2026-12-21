@@ -116,6 +116,11 @@
           <span id="activity-text">Checking watch availability…</span>
         </div>
 
+        <div class="activity-banner hidden" id="cooldown-banner" style="background:var(--amber-soft); border-color:var(--amber-border); color:var(--amber); justify-content:space-between; flex-wrap:wrap;">
+          <span id="cooldown-text">Rate-limit cooldown active — automatic polling is paused.</span>
+          <button class="btn btn-sm" id="btn-clear-cooldown" style="border-color:var(--amber-border); color:var(--amber);">Resume Early</button>
+        </div>
+
         <!-- VIEW 1: Watchlist -->
         <section id="view-watchlist">
           <div class="stats-strip">
@@ -433,9 +438,35 @@
                     <label for="set-streak">Error Streak Alert Threshold</label>
                     <input class="input mono" type="number" min="1" max="50" id="set-streak" data-setting="error_streak_threshold" />
                   </div>
+                  <div class="field">
+                    <label for="set-cooldown">Cooldown on 403 / 429 (minutes)</label>
+                    <input class="input mono" type="number" min="5" max="240" id="set-cooldown" data-setting="cooldown_minutes" />
+                    <small>Fallback pause if the server omits <code>Retry-After</code>.</small>
+                  </div>
+                  <div class="field">
+                    <label for="set-listing-url">Listing-First Scan URL</label>
+                    <input class="input" type="url" id="set-listing-url" data-setting="catalog_scan_url" placeholder="https://www.hmtwatches.in/hmt_premium_watches" />
+                    <small>Checked first when Listing-First Mode is enabled.</small>
+                  </div>
+                  <div class="field">
+                    <label for="set-active-start">Active Hours Start (IST)</label>
+                    <input class="input mono" type="time" id="set-active-start" data-setting="active_hours_start" />
+                  </div>
+                  <div class="field">
+                    <label for="set-active-end">Active Hours End (IST)</label>
+                    <input class="input mono" type="time" id="set-active-end" data-setting="active_hours_end" />
+                  </div>
                   <div class="field full">
-                    <div class="toggle-row" style="border:none; padding:4px 0;">
-                      <div><strong>Rotate Browser User-Agent</strong><small>Randomly rotates between modern Windows/macOS/Linux browser headers</small></div>
+                    <div class="toggle-row" style="padding:6px 0;">
+                      <div><strong>Listing-First Low-Traffic Mode</strong><small>Scans 1 listing page per cycle instead of every product page; confirms detail pages only on stock or price changes</small></div>
+                      <label class="switch"><input type="checkbox" data-setting="listing_first_mode" /><span class="slider"></span></label>
+                    </div>
+                    <div class="toggle-row" style="padding:6px 0;">
+                      <div><strong>Active Hours Only (IST)</strong><small>Restrict background polling to the IST window above to cut daily request volume</small></div>
+                      <label class="switch"><input type="checkbox" data-setting="active_hours_enabled" /><span class="slider"></span></label>
+                    </div>
+                    <div class="toggle-row" style="border:none; padding:6px 0;">
+                      <div><strong>Sticky Browser User-Agent per Proxy / Route</strong><small>Assigns one consistent modern browser header per IP/proxy with persistent HTTP keep-alive connections</small></div>
                       <label class="switch"><input type="checkbox" data-setting="rotate_user_agent" /><span class="slider"></span></label>
                     </div>
                   </div>

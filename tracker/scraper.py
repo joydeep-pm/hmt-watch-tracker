@@ -12,10 +12,12 @@ Key HMT-specific safeguards:
 
 from __future__ import annotations
 
-import random
+import hashlib
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Optional
 from urllib.parse import urljoin, urlparse
 
@@ -72,6 +74,8 @@ class ParsedWatch:
     http_status: Optional[int] = None
     latency_ms: Optional[int] = None
     error: Optional[str] = None
+    rate_limited: bool = False
+    retry_after_sec: Optional[int] = None
 
 
 @dataclass
@@ -91,6 +95,53 @@ class CatalogScanResult:
     error: Optional[str] = None
     http_status: Optional[int] = None
     latency_ms: Optional[int] = None
+    rate_limited: bool = False
+    retry_after_sec: Optional[int] = None
+
+
+def parse_retry_after(header_value: Optional[str], max_sec: int = 14400) -> Optional[int]:
+    """Parse HTTP Retry-After header (seconds or HTTP-date), clamped to max_sec."""
+    if not header_value:
+        return None
+    raw = header_value.strip()
+    if raw.isdigit():
+        return max(30, min(max_sec, int(raw)))
+    try:
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = int((dt - datetime.now(timezone.utc)).total_seconds())
+        if delta > 0:
+            return max(30, min(max_sec, delta))
+    except Exception:
+        return None
+    return None
+
+
+def sticky_user_agent(route_key: str, rotate_per_route: bool = True) -> str:
+    """Assign a consistent browser User-Agent per route/proxy IP."""
+    if not rotate_per_route:
+        return USER_AGENTS[0]
+    digest = hashlib.sha256(route_key.encode("utf-8")).digest()
+    return USER_AGENTS[digest[0] % len(USER_AGENTS)]
+
+
+def is_challenge_response(status_code: int, body: str) -> bool:
+    """Detect WAF/CAPTCHA challenge pages so polling backs off instead of retrying."""
+    if status_code not in (403, 429, 503):
+        return False
+    low = body[:6000].lower()
+    markers = (
+        "cf-challenge",
+        "cf-turnstile",
+        "attention required",
+        "just a moment...",
+        "verify you are human",
+        "g-recaptcha",
+        "hcaptcha",
+    )
+    return any(m in low for m in markers)
+
 
 
 def extract_product_id_from_url(url: str) -> Optional[str]:
@@ -430,10 +481,13 @@ def parse_catalog_html(html: str, source_url: str, limit: int = 40) -> list[Cata
 
 
 class HMTScraper:
-    """Async HTTP client for fetching and parsing HMT Watches pages."""
+    """Async HTTP client using persistent keep-alive sessions and sticky UA per route."""
 
-    def _build_headers(self, rotate_ua: bool = True) -> dict[str, str]:
-        ua = random.choice(USER_AGENTS) if rotate_ua else USER_AGENTS[0]
+    def __init__(self) -> None:
+        self._clients: dict[tuple[str, str], httpx.AsyncClient] = {}
+
+    def _build_headers(self, route_key: str, rotate_ua: bool = True) -> dict[str, str]:
+        ua = sticky_user_agent(route_key, rotate_per_route=rotate_ua)
         return {
             "User-Agent": ua,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -443,6 +497,30 @@ class HMTScraper:
             "Referer": HMT_BASE_URL + "/",
         }
 
+    def _get_client(self, proxy_url: Optional[str], rotate_ua: bool = True) -> httpx.AsyncClient:
+        route_key = proxy_url or "__direct__"
+        ua = sticky_user_agent(route_key, rotate_per_route=rotate_ua)
+        cache_key = (route_key, ua)
+        client = self._clients.get(cache_key)
+        if client is None or client.is_closed:
+            client = httpx.AsyncClient(
+                proxy=proxy_url,
+                follow_redirects=True,
+                headers=self._build_headers(route_key, rotate_ua=rotate_ua),
+                limits=httpx.Limits(max_keepalive_connections=6, max_connections=12, keepalive_expiry=60.0),
+            )
+            self._clients[cache_key] = client
+        return client
+
+    async def close(self) -> None:
+        clients = list(self._clients.values())
+        self._clients.clear()
+        for client in clients:
+            try:
+                await client.aclose()
+            except Exception:
+                pass
+
     async def fetch_watch(
         self,
         url: str,
@@ -451,38 +529,41 @@ class HMTScraper:
         rotate_ua: bool = True,
     ) -> ParsedWatch:
         started = time.perf_counter()
-        headers = self._build_headers(rotate_ua=rotate_ua)
+        client = self._get_client(proxy_url=proxy_url, rotate_ua=rotate_ua)
         try:
-            async with httpx.AsyncClient(
-                proxy=proxy_url,
-                timeout=timeout_sec,
-                follow_redirects=True,
-                headers=headers,
-            ) as client:
-                resp = await client.get(url)
-                latency_ms = int((time.perf_counter() - started) * 1000)
-                if resp.status_code in (403, 429):
-                    return ParsedWatch(
-                        url=url,
-                        product_id=extract_product_id_from_url(url),
-                        status="unknown",
-                        http_status=resp.status_code,
-                        latency_ms=latency_ms,
-                        error=f"Rate-limited or blocked (HTTP {resp.status_code}). Try a proxy or increase poll interval.",
-                    )
-                if resp.status_code >= 400:
-                    return ParsedWatch(
-                        url=url,
-                        product_id=extract_product_id_from_url(url),
-                        status="unknown",
-                        http_status=resp.status_code,
-                        latency_ms=latency_ms,
-                        error=f"HTTP error {resp.status_code}",
-                    )
-                parsed = parse_product_html(resp.text, str(resp.url))
-                parsed.http_status = resp.status_code
-                parsed.latency_ms = latency_ms
-                return parsed
+            resp = await client.get(url, timeout=timeout_sec)
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            if resp.status_code in (403, 429) or is_challenge_response(resp.status_code, resp.text):
+                retry_after = parse_retry_after(resp.headers.get("Retry-After"))
+                is_challenge = is_challenge_response(resp.status_code, resp.text)
+                msg = (
+                    f"Challenge page detected (HTTP {resp.status_code}). Pausing polling for cooldown."
+                    if is_challenge
+                    else f"Rate-limited or blocked (HTTP {resp.status_code}). Pausing polling for cooldown."
+                )
+                return ParsedWatch(
+                    url=url,
+                    product_id=extract_product_id_from_url(url),
+                    status="unknown",
+                    http_status=resp.status_code,
+                    latency_ms=latency_ms,
+                    error=msg,
+                    rate_limited=True,
+                    retry_after_sec=retry_after,
+                )
+            if resp.status_code >= 400:
+                return ParsedWatch(
+                    url=url,
+                    product_id=extract_product_id_from_url(url),
+                    status="unknown",
+                    http_status=resp.status_code,
+                    latency_ms=latency_ms,
+                    error=f"HTTP error {resp.status_code}",
+                )
+            parsed = parse_product_html(resp.text, str(resp.url))
+            parsed.http_status = resp.status_code
+            parsed.latency_ms = latency_ms
+            return parsed
         except httpx.TimeoutException:
             latency_ms = int((time.perf_counter() - started) * 1000)
             return ParsedWatch(
@@ -511,30 +592,34 @@ class HMTScraper:
         rotate_ua: bool = True,
     ) -> CatalogScanResult:
         started = time.perf_counter()
-        headers = self._build_headers(rotate_ua=rotate_ua)
+        client = self._get_client(proxy_url=proxy_url, rotate_ua=rotate_ua)
         try:
-            async with httpx.AsyncClient(
-                proxy=proxy_url,
-                timeout=timeout_sec,
-                follow_redirects=True,
-                headers=headers,
-            ) as client:
-                resp = await client.get(url)
-                latency_ms = int((time.perf_counter() - started) * 1000)
-                if resp.status_code >= 400:
-                    return CatalogScanResult(
-                        source_url=url,
-                        http_status=resp.status_code,
-                        latency_ms=latency_ms,
-                        error=f"HTTP error {resp.status_code}",
-                    )
-                items = parse_catalog_html(resp.text, str(resp.url), limit=limit)
+            resp = await client.get(url, timeout=timeout_sec)
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            if resp.status_code in (403, 429) or is_challenge_response(resp.status_code, resp.text):
+                retry_after = parse_retry_after(resp.headers.get("Retry-After"))
                 return CatalogScanResult(
-                    source_url=str(resp.url),
-                    items=items,
+                    source_url=url,
                     http_status=resp.status_code,
                     latency_ms=latency_ms,
+                    error=f"Rate-limited or blocked (HTTP {resp.status_code}). Pausing polling for cooldown.",
+                    rate_limited=True,
+                    retry_after_sec=retry_after,
                 )
+            if resp.status_code >= 400:
+                return CatalogScanResult(
+                    source_url=url,
+                    http_status=resp.status_code,
+                    latency_ms=latency_ms,
+                    error=f"HTTP error {resp.status_code}",
+                )
+            items = parse_catalog_html(resp.text, str(resp.url), limit=limit)
+            return CatalogScanResult(
+                source_url=str(resp.url),
+                items=items,
+                http_status=resp.status_code,
+                latency_ms=latency_ms,
+            )
         except Exception as exc:
             latency_ms = int((time.perf_counter() - started) * 1000)
             return CatalogScanResult(

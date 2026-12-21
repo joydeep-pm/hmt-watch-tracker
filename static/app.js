@@ -294,17 +294,31 @@
 
     const eng = state.engine || {};
     const isOn = !!eng.poll_enabled;
+    const inCooldown = !!eng.in_cooldown;
+    const outsideHours = !!eng.outside_active_hours;
     $("#toggle-polling").checked = isOn;
     const dot = $("#engine-dot");
-    dot.className = "status-dot" + (eng.is_checking ? " busy" : isOn ? " on" : "");
+    dot.className = "status-dot" + (eng.is_checking || inCooldown ? " busy" : isOn && !outsideHours ? " on" : "");
     $("#engine-label").textContent = eng.is_checking
       ? "Checking…"
-      : isOn
-      ? "Polling Active"
-      : "Polling Paused";
+      : inCooldown
+      ? "Cooling Down"
+      : !isOn
+      ? "Polling Paused"
+      : outsideHours
+      ? "Resting (Off-Hours)"
+      : "Polling Active";
 
     const modeName = MODE_LABEL[eng.proxy_mode] || "Direct (Local IP)";
-    $("#sidebar-meta").innerHTML = `Next check: <span class="mono">${isOn ? countdownTo(eng.next_check_at) : "Paused"}</span><br/>Mode: ${esc(modeName)}`;
+    const savedNote = eng.last_requests_saved > 0 ? `<br/>Saved: <span class="mono">${eng.last_requests_saved}</span> reqs` : "";
+    const nextLabel = inCooldown
+      ? `Resumes in ${countdownTo(eng.cooldown_until)}`
+      : !isOn
+      ? "Paused"
+      : outsideHours
+      ? "Active hours (IST)"
+      : countdownTo(eng.next_check_at);
+    $("#sidebar-meta").innerHTML = `Next check: <span class="mono">${esc(nextLabel)}</span><br/>Mode: ${esc(modeName)}${savedNote}`;
 
     $("#chip-ip").textContent = eng.last_exit_ip || (eng.proxy_mode === "direct" ? "Local IP" : modeName);
 
@@ -314,6 +328,14 @@
       $("#activity-text").textContent = `Checking live stock: ${eng.current_watch_name || "watchlist"}…`;
     } else {
       banner.classList.add("hidden");
+    }
+
+    const cb = $("#cooldown-banner");
+    if (inCooldown) {
+      cb.classList.remove("hidden");
+      $("#cooldown-text").textContent = `Cooldown active (${countdownTo(eng.cooldown_until)} remaining): ${eng.cooldown_reason || "Rate-limit protection triggered."}`;
+    } else {
+      cb.classList.add("hidden");
     }
   }
 
@@ -1237,6 +1259,17 @@
         toast(`Import failed: ${err.message}`, "error");
       } finally {
         e.target.value = "";
+      }
+    });
+
+    // Cooldown reset
+    $("#btn-clear-cooldown").addEventListener("click", async () => {
+      try {
+        await api("/api/engine/clear-cooldown", { method: "POST" });
+        toast("Cooldown cleared — polling resumed", "success");
+        await loadAll();
+      } catch (err) {
+        toast(err.message, "error");
       }
     });
 

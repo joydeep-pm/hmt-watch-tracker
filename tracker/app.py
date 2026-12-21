@@ -508,6 +508,12 @@ def create_app(db_path: Path = DB_PATH, start_engine: bool = True) -> FastAPI:
         engine.wake()
         return {"settings": updated, "engine": engine.get_status()}
 
+    @app.post("/api/engine/clear-cooldown")
+    async def clear_cooldown() -> dict[str, Any]:
+        engine.clear_cooldown()
+        db.add_event("system", "Cooldown cleared", "Manual resume cleared the rate-limit cooldown timer.", severity="info")
+        return {"ok": True, "engine": engine.get_status()}
+
     # ---- Static Dashboard ----
 
     if STATIC_DIR.exists():
