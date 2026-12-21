@@ -84,7 +84,7 @@ jobs:
             echo "No state file written; skipping commit."
             exit 0
           fi
-          if git worktree list | grep -q " \.state "; then
+          if [ -e .state/.git ]; then
             cd .state
             if git diff --quiet state.json; then
               echo "State unchanged; nothing to push."
