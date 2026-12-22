@@ -12,116 +12,14 @@
   "notify_on_price_drop": true,
   "watches": [
     {
-      "url": "https://www.hmtwatches.in/product-1098-hmt-kohinoor-quartz-b1-maroon",
-      "name": "HMT Kohinoor Quartz B1 Maroon",
-      "priority": "high",
-      "enabled": true
-    },
-    {
       "url": "https://www.hmtwatches.in/product-1101-hmt-kohinoor-quartz-b1-dark-blue-matte",
       "name": "HMT Kohinoor Quartz B1 Dark Blue Matte",
       "priority": "high",
       "enabled": true
     },
     {
-      "url": "https://www.hmtwatches.in/product-1103-hmt-kohinoor-quartz-b1-grey",
-      "name": "HMT Kohinoor Quartz B1 Grey",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1104-hmt-kohinoor-quartz-b1-yellow",
-      "name": "HMT Kohinoor Quartz B1 Yellow",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1108-hmt-kohinoor-quartz-b1-light-blue-sunray",
-      "name": "HMT Kohinoor Quartz B1 Light Blue Sunray",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1111-hmt-kohinoor-quartz-b1-green-hq",
-      "name": "HMT Kohinoor Quartz B1 Green (HQ)",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1112-hmt-kohinoor-quartz-b1-pink-sunray",
-      "name": "HMT Kohinoor Quartz B1 Pink Sunray",
-      "priority": "high",
-      "enabled": true
-    },
-    {
       "url": "https://www.hmtwatches.in/product-1148-hmt-kohinoor-quartz-b1-silver",
       "name": "HMT Kohinoor Quartz B1 Silver",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1153-hmt-kohinoor-quartz-b1-black",
-      "name": "HMT Kohinoor Quartz B1 Black",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1171-hmt-kohinoor-quartz-b1-dark-blue-sunray",
-      "name": "HMT Kohinoor Quartz B1 Dark Blue Sunray",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-154-hmt-stellar-dass-04-turquoise-blue",
-      "name": "HMT Stellar DASS 04 Turquoise Blue (Open Heart)",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-243-hmt-sangam-mgss-05-blue",
-      "name": "HMT Sangam MGSS 05 Blue",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-244-hmt-sangam-mgss-05-white",
-      "name": "HMT Sangam MGSS 05 White",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-386-hmt-sangam-mgss-05-grey",
-      "name": "HMT Sangam MGSS 05 Grey",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1039-hmt-sangam-mgss-05-maroon",
-      "name": "HMT Sangam MGSS 05 Maroon",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1044-hmt-sangam-mgss-05-yellow",
-      "name": "HMT Sangam MGSS 05 Yellow",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-1161-hmt-sangam-mgss-05a-white",
-      "name": "HMT Sangam MGSS 05A White",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-686-hmt-tareeq-quartz-turquoise-blue",
-      "name": "HMT Tareeq Quartz Turquoise Blue",
-      "priority": "high",
-      "enabled": true
-    },
-    {
-      "url": "https://www.hmtwatches.in/product-687-hmt-tareeq-quartz-sunray-blue",
-      "name": "HMT Tareeq Quartz Sunray Blue",
       "priority": "high",
       "enabled": true
     }
