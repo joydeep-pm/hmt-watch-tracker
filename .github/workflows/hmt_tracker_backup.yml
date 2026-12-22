@@ -1,0 +1,158 @@
+name: HMT Watch Tracker (Backup Cron)
+
+on:
+  schedule:
+    # Independent backup cron using standard */15 syntax covering 08:30–22:15 IST.
+    # Runs only if the primary workflow has not executed in the last 10 minutes.
+    - cron: "*/15 3-16 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force scan even if primary ran recently"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+concurrency:
+  group: hmt-watch-tracker
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  backup_monitor:
+    name: "HMT Tracker Backup | ${{ github.event_name }}"
+    if: github.event_name == 'workflow_dispatch' || vars.HMT_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Check if primary tracker ran recently
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_RUN: ${{ inputs.force || 'false' }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$FORCE_RUN" = "true" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            echo "Manual forced run — proceeding."
+            exit 0
+          fi
+          RECENT=$(python3 - <<'PY'
+          import datetime, json, os, urllib.request
+          url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/hmt_tracker.yml/runs?per_page=3"
+          req = urllib.request.Request(url, headers={
+              "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "hmt-watch-tracker-backup",
+          })
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+          except Exception as exc:
+              print("run_backup:" + str(exc))
+              raise SystemExit(0)
+          now = datetime.datetime.now(datetime.timezone.utc)
+          for run in data.get("workflow_runs", []):
+              if run.get("status") in ("in_progress", "queued", "waiting"):
+                  print(f"skip:primary_active:{run.get('id')}")
+                  raise SystemExit(0)
+              created = run.get("created_at")
+              if created:
+                  dt = datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))
+                  age_sec = (now - dt).total_seconds()
+                  if age_sec < 600:
+                      print(f"skip:primary_recent_{int(age_sec)}s:{run.get('id')}")
+                      raise SystemExit(0)
+          print("run_backup:primary_missed")
+          PY
+          )
+          echo "Primary check: $RECENT"
+          case "$RECENT" in
+            skip:*)
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+              echo "Primary workflow is active/recent ($RECENT). Skipping backup scan." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "should_run=true" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - name: Checkout code
+        if: steps.guard.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Checkout persistent state branch (tracker-state)
+        if: steps.guard.outputs.should_run == 'true'
+        run: |
+          git config user.name "hmt-tracker-bot"
+          git config user.email "hmt-tracker-bot@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin tracker-state >/dev/null 2>&1; then
+            git fetch origin tracker-state:tracker-state
+            git worktree add .state tracker-state
+          else
+            mkdir -p .state
+          fi
+
+      - name: Set up Python 3.12
+        if: steps.guard.outputs.should_run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        if: steps.guard.outputs.should_run == 'true'
+        run: pip install --quiet -r requirements.txt
+
+      - name: Run backup cloud stock check
+        id: scan
+        if: steps.guard.outputs.should_run == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          GENERIC_WEBHOOK_URL: ${{ secrets.GENERIC_WEBHOOK_URL }}
+          GENERIC_WEBHOOK_AUTH: ${{ secrets.GENERIC_WEBHOOK_AUTH }}
+          HMT_PROXY_URL: ${{ secrets.HMT_PROXY_URL }}
+        run: |
+          SCHED_FLAG=""
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SCHED_FLAG="--scheduled"
+          fi
+          python cloud_scan.py scan --watchlist watchlist.json --state .state/state.json $SCHED_FLAG --interval 30 --duration 480
+
+      - name: Persist state to tracker-state branch
+        if: steps.guard.outputs.should_run == 'true' && steps.scan.outcome == 'success'
+        run: |
+          if [ ! -f .state/state.json ]; then
+            echo "No state file written; skipping commit."
+            exit 0
+          fi
+          if [ -e .state/.git ]; then
+            cd .state
+            if git diff --quiet state.json; then
+              echo "State unchanged; nothing to push."
+              exit 0
+            fi
+            git add state.json
+            git commit -m "Update tracker state (backup) [skip ci]"
+            git push origin tracker-state
+          else
+            cp .state/state.json /tmp/hmt_state.json
+            git checkout --orphan tracker-state
+            git rm -rf . >/dev/null 2>&1 || true
+            cp /tmp/hmt_state.json state.json
+            git add state.json
+            git commit -m "Initialize tracker state (backup) [skip ci]"
+            git push origin tracker-state
+          fi

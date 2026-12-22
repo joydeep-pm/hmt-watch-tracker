@@ -156,3 +156,46 @@ def test_catalog_html_parsing():
     assert items[0].status == "out_of_stock"
     assert items[1].product_id == "687"
     assert items[1].status == "in_stock"
+
+
+def test_inline_js_stock_quantity_extraction():
+    html = """
+    <html><body>
+      <main class="product-detail">
+        <h1>HMT Sangam MGSS 06 White</h1>
+        <div>MRP 3299</div>
+        <a class="add-to-cart btn btn-default update_cart_product">add to cart</a>
+      </main>
+      <script>
+        var prodQty = parseInt("94");
+        var prodMaxOrdQtry = parseInt("1");
+        var prodInStock = "yes";
+      </script>
+    </body></html>
+    """
+    parsed = parse_product_html(html, "https://www.hmtwatches.in/product-1205-hmt-sangam-mgss-06-white")
+    assert parsed.status == "in_stock"
+    assert parsed.available_qty == 94
+    assert parsed.max_order_qty == 1
+
+
+def test_inline_js_prod_in_stock_no_blocks_stale_buy_button():
+    html = """
+    <html><body>
+      <main class="product-detail">
+        <h1>HMT Kohinoor Quartz B1 Maroon</h1>
+        <div>MRP 2899</div>
+        <a class="add-to-cart btn btn-default update_cart_product">add to cart</a>
+      </main>
+      <script>
+        var prodQty = parseInt("0");
+        var prodMaxOrdQtry = parseInt("1");
+        var prodInStock = "no";
+      </script>
+    </body></html>
+    """
+    parsed = parse_product_html(html, "https://www.hmtwatches.in/product-1098-hmt-kohinoor-quartz-b1-maroon")
+    assert parsed.status == "unknown"
+    assert parsed.available_qty == 0
+    assert parsed.max_order_qty == 1
+

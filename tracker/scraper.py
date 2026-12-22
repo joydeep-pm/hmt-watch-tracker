@@ -32,6 +32,11 @@ PRODUCT_ID_JS_RE = re.compile(
     re.IGNORECASE,
 )
 PRICE_RE = re.compile(r"(?:MRP|RS\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)", re.IGNORECASE)
+PROD_QTY_RE = re.compile(r"\bvar\s+prodQty\s*=\s*(?:parseInt\s*\(\s*)?['\"]?(\d+)['\"]?\s*\)?", re.IGNORECASE)
+PROD_MAX_ORD_QTY_RE = re.compile(
+    r"\bvar\s+prodMaxOrdQtry\s*=\s*(?:parseInt\s*\(\s*)?['\"]?(\d+)['\"]?\s*\)?", re.IGNORECASE
+)
+PROD_IN_STOCK_RE = re.compile(r"\bvar\s+prodInStock\s*=\s*['\"](yes|no|true|false)['\"]", re.IGNORECASE)
 
 EXCLUDE_CONTAINER_KEYWORDS = (
     "quickview",
@@ -64,6 +69,8 @@ class ParsedWatch:
     name: Optional[str] = None
     status: str = "unknown"  # in_stock | out_of_stock | coming_soon | unknown
     price: Optional[float] = None
+    available_qty: Optional[int] = None
+    max_order_qty: Optional[int] = None
     model_no: Optional[str] = None
     collection: Optional[str] = None
     movement: Optional[str] = None
@@ -261,7 +268,38 @@ def _select_main_product_container(raw_soup: BeautifulSoup) -> BeautifulSoup:
     return soup
 
 
-def _detect_status(clean_soup: BeautifulSoup) -> tuple[str, str]:
+def _extract_stock_js_vars(raw_soup: BeautifulSoup) -> tuple[Optional[int], Optional[int], Optional[str]]:
+    """Extract HMT's inline JS stock counters (prodQty, prodMaxOrdQtry, prodInStock)."""
+    available_qty: Optional[int] = None
+    max_order_qty: Optional[int] = None
+    in_stock_flag: Optional[str] = None
+
+    for script in raw_soup.find_all("script"):
+        if script.get("src"):
+            continue
+        text = script.string or script.get_text() or ""
+        if "prodQty" not in text and "prodInStock" not in text and "prodMaxOrdQtry" not in text:
+            continue
+        if available_qty is None:
+            m_qty = PROD_QTY_RE.search(text)
+            if m_qty:
+                available_qty = int(m_qty.group(1))
+        if max_order_qty is None:
+            m_max = PROD_MAX_ORD_QTY_RE.search(text)
+            if m_max:
+                max_order_qty = int(m_max.group(1))
+        if in_stock_flag is None:
+            m_flag = PROD_IN_STOCK_RE.search(text)
+            if m_flag:
+                val = m_flag.group(1).lower()
+                in_stock_flag = "yes" if val in ("yes", "true") else "no"
+        if available_qty is not None and max_order_qty is not None and in_stock_flag is not None:
+            break
+
+    return available_qty, max_order_qty, in_stock_flag
+
+
+def _detect_status(clean_soup: BeautifulSoup, js_in_stock: Optional[str] = None) -> tuple[str, str]:
     """Determine availability from sanitized product detail area only."""
     # 1. Inspect explicit interactive buttons & links first (highest confidence)
     active_buy_controls: list[str] = []
@@ -300,6 +338,10 @@ def _detect_status(clean_soup: BeautifulSoup) -> tuple[str, str]:
     has_oos_text = bool(re.search(r"\b(out\s+of\s+stock|sold\s+out|currently\s+unavailable)\b", main_text_no_reviews, re.IGNORECASE))
     has_coming_soon_text = bool(re.search(r"\bcoming\s+soon\b", main_text_no_reviews, re.IGNORECASE))
 
+    # Guard against stale/hidden buy button when HMT's inline JS explicitly marks prodInStock = "no"
+    if active_buy_controls and js_in_stock == "no":
+        return "unknown", "Conflicting stock signals (buy button shown but prodInStock=no)"
+
     # Resolve signals conservatively
     if active_buy_controls and not has_oos_text and not oos_controls and not has_coming_soon_text:
         return "in_stock", f"Active purchase button detected ({active_buy_controls[0]})"
@@ -328,6 +370,11 @@ def parse_product_html(html: str, url: str) -> ParsedWatch:
     """Parse an HMT Watches product detail HTML page into structured watch data."""
     raw_soup = BeautifulSoup(html, "html.parser")
     result = ParsedWatch(url=url, product_id=extract_product_id_from_url(url))
+
+    # Extract HMT inline JS stock variables before <script> tags are stripped
+    available_qty, max_order_qty, js_in_stock = _extract_stock_js_vars(raw_soup)
+    result.available_qty = available_qty
+    result.max_order_qty = max_order_qty
 
     # Check og:image / og:title from head before stripping
     og_image = raw_soup.find("meta", attrs={"property": "og:image"})
@@ -386,7 +433,7 @@ def parse_product_html(html: str, url: str) -> ParsedWatch:
     result.case_width = specs.get("case_width")
 
     # Detect stock status
-    status, reason = _detect_status(clean_soup)
+    status, reason = _detect_status(clean_soup, js_in_stock=js_in_stock)
     result.status = status
     result.reason = reason
     return result

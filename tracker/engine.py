@@ -555,7 +555,13 @@ class TrackerEngine:
 
         if triggered_event == "restock" and settings.get("notify_on_restock", "true").lower() == "true":
             title = f"IN STOCK: {watch_name}"
-            msg = f"{watch_name} is now available to buy! Price: {price_text}. ({parsed.reason})"
+            qty_part = ""
+            if parsed.available_qty is not None:
+                qty_part = f" Stock left: {parsed.available_qty}"
+                if parsed.max_order_qty is not None:
+                    qty_part += f" (max {parsed.max_order_qty}/order)"
+                qty_part += "."
+            msg = f"{watch_name} is now available to buy!{qty_part} Price: {price_text}. ({parsed.reason})"
             if prev_status:
                 msg += f" Previous status: {prev_status.replace('_', ' ')}."
             self.db.add_event(
@@ -564,7 +570,13 @@ class TrackerEngine:
                 msg,
                 severity="success",
                 watch_id=watch["id"],
-                meta={"price": parsed.price, "route": route_label, "reason": parsed.reason},
+                meta={
+                    "price": parsed.price,
+                    "available_qty": parsed.available_qty,
+                    "max_order_qty": parsed.max_order_qty,
+                    "route": route_label,
+                    "reason": parsed.reason,
+                },
             )
             await self.notifier.broadcast("restock", title, msg, url=watch["url"], severity="success")
 

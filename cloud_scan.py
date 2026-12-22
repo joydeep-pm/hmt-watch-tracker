@@ -195,13 +195,14 @@ def build_summary_markdown(
             lines.append(f"- {a}")
         lines.append("")
     if rows:
-        lines.append("| Watch | Status | Price | Source | Note |")
-        lines.append("| --- | --- | --- | --- | --- |")
+        lines.append("| Watch | Status | Qty | Price | Source | Note |")
+        lines.append("| --- | --- | --- | --- | --- | --- |")
         for r in rows:
             price = f"₹{int(r['price']):,}" if r.get("price") else "—"
+            qty = str(r["available_qty"]) if r.get("available_qty") is not None else "—"
             safe_name = str(r["name"]).replace("|", "/")
             safe_note = str(r.get("note") or "").replace("|", "/")
-            lines.append(f"| {safe_name} | `{r['status']}` | {price} | {r.get('source', 'detail')} | {safe_note} |")
+            lines.append(f"| {safe_name} | `{r['status']}` | {qty} | {price} | {r.get('source', 'detail')} | {safe_note} |")
     return "\n".join(lines) + "\n"
 
 
@@ -456,6 +457,10 @@ async def run_cloud(
                 prev["name"] = name
                 prev["url"] = entry["url"]
                 prev["last_checked_at"] = now_iso
+                if parsed.available_qty is not None:
+                    prev["available_qty"] = parsed.available_qty
+                if parsed.max_order_qty is not None:
+                    prev["max_order_qty"] = parsed.max_order_qty
                 price_dropped = False
                 if parsed.price is not None:
                     if prev_price is not None and parsed.price < float(prev_price):
@@ -464,12 +469,18 @@ async def run_cloud(
 
                 note = parsed.reason
                 price_text = f"₹{int(parsed.price):,}" if parsed.price else "MRP N/A"
+                qty_text = ""
+                if parsed.available_qty is not None:
+                    qty_text = f" Stock left: {parsed.available_qty}"
+                    if parsed.max_order_qty is not None:
+                        qty_text += f" (max {parsed.max_order_qty}/order)"
+                    qty_text += "."
 
                 if parsed.status in ("in_stock", "out_of_stock", "coming_soon"):
                     prev["last_confirmed_status"] = parsed.status
                     if parsed.status == "in_stock" and prev_status != "in_stock":
                         title = f"IN STOCK: {name}"
-                        msg = f"{name} is now available to buy! Price: {price_text}. ({parsed.reason})"
+                        msg = f"{name} is now available to buy!{qty_text} Price: {price_text}. ({parsed.reason})"
                         alerts_triggered.append(title)
                         if channels:
                             res = await dispatch_alert(notifier, channels, "restock", title, msg, url=entry["url"], severity="success", dry_run=dry_run)
@@ -493,7 +504,16 @@ async def run_cloud(
                             alert_failures += sum(1 for r in res if not r["ok"])
 
                 watches_state[key] = prev
-                pass_rows.append({"name": name, "status": parsed.status, "price": parsed.price, "source": "detail", "note": note})
+                pass_rows.append(
+                    {
+                        "name": name,
+                        "status": parsed.status,
+                        "available_qty": parsed.available_qty,
+                        "price": parsed.price,
+                        "source": "detail",
+                        "note": note,
+                    }
+                )
 
                 if idx < len(to_confirm) - 1 and min_delay_sec > 0:
                     await asyncio.sleep(min_delay_sec)

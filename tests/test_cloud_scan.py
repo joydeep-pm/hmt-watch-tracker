@@ -122,6 +122,8 @@ def test_cloud_listing_first_and_restock_alert(tmp_path: Path, monkeypatch):
                 name="HMT Kohinoor Automatic Maroon",
                 status="in_stock",
                 price=11199.0,
+                available_qty=7,
+                max_order_qty=1,
                 reason="Active purchase button detected (add to cart)",
                 http_status=200,
                 latency_ms=90,
@@ -135,9 +137,12 @@ def test_cloud_listing_first_and_restock_alert(tmp_path: Path, monkeypatch):
     assert scraper.fetched_urls == [w2_url]  # skipped unchanged OOS w1
     assert len(notifier.sent) == 1
     assert "IN STOCK: HMT Kohinoor Automatic Maroon" in notifier.sent[0][1]
+    assert "Stock left: 7 (max 1/order)." in notifier.sent[0][2]
 
     saved = load_state(state_path)
     assert saved["watches"]["pid:986"]["last_confirmed_status"] == "in_stock"
+    assert saved["watches"]["pid:986"]["available_qty"] == 7
+    assert saved["watches"]["pid:986"]["max_order_qty"] == 1
 
 
 def test_cloud_cooldown_persists_across_runs(tmp_path: Path, monkeypatch):
