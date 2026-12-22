@@ -112,6 +112,18 @@
       "name": "HMT Sangam MGSS 05A White",
       "priority": "high",
       "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-686-hmt-tareeq-quartz-turquoise-blue",
+      "name": "HMT Tareeq Quartz Turquoise Blue",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-687-hmt-tareeq-quartz-sunray-blue",
+      "name": "HMT Tareeq Quartz Sunray Blue",
+      "priority": "high",
+      "enabled": true
     }
   ]
 }
