@@ -4,7 +4,7 @@ on:
   schedule:
     # Every 10 minutes at offset slots covering 09:00–22:00 IST (03:30–16:30 UTC).
     # Exact IST window is enforced inside cloud_scan.py using watchlist.json.
-    - cron: "3-59/10 3-16 * * *"
+    - cron: "3,13,23,33,43,53 3-16 * * *"
   workflow_dispatch:
     inputs:
       mode:

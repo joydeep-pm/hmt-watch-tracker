@@ -76,6 +76,42 @@
       "name": "HMT Stellar DASS 04 Turquoise Blue (Open Heart)",
       "priority": "high",
       "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-243-hmt-sangam-mgss-05-blue",
+      "name": "HMT Sangam MGSS 05 Blue",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-244-hmt-sangam-mgss-05-white",
+      "name": "HMT Sangam MGSS 05 White",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-386-hmt-sangam-mgss-05-grey",
+      "name": "HMT Sangam MGSS 05 Grey",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-1039-hmt-sangam-mgss-05-maroon",
+      "name": "HMT Sangam MGSS 05 Maroon",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-1044-hmt-sangam-mgss-05-yellow",
+      "name": "HMT Sangam MGSS 05 Yellow",
+      "priority": "high",
+      "enabled": true
+    },
+    {
+      "url": "https://www.hmtwatches.in/product-1161-hmt-sangam-mgss-05a-white",
+      "name": "HMT Sangam MGSS 05A White",
+      "priority": "high",
+      "enabled": true
     }
   ]
 }
