@@ -3,12 +3,12 @@
   "cooldown_reason": null,
   "cooldown_until": null,
   "initialized": true,
-  "last_run_at": "2026-12-22T05:22:08+00:00",
+  "last_run_at": "2026-12-22T05:51:54+00:00",
   "version": 1,
   "watches": {
     "pid:1039": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:22:02+00:00",
+      "last_checked_at": "2026-12-22T05:51:48+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 2,
       "name": "HMT Sangam MGSS 05 Maroon",
@@ -17,7 +17,7 @@
     },
     "pid:1044": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:22:03+00:00",
+      "last_checked_at": "2026-12-22T05:51:49+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Sangam MGSS 05 Yellow",
@@ -26,7 +26,7 @@
     },
     "pid:1098": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:40+00:00",
+      "last_checked_at": "2026-12-22T05:51:26+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Maroon",
@@ -35,7 +35,7 @@
     },
     "pid:1101": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:42+00:00",
+      "last_checked_at": "2026-12-22T05:51:28+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 5,
       "name": "HMT Kohinoor Quartz B1 Dark Blue Matte",
@@ -44,7 +44,7 @@
     },
     "pid:1103": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:43+00:00",
+      "last_checked_at": "2026-12-22T05:51:29+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Grey",
@@ -53,7 +53,7 @@
     },
     "pid:1104": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:45+00:00",
+      "last_checked_at": "2026-12-22T05:51:31+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Yellow",
@@ -62,7 +62,7 @@
     },
     "pid:1108": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:46+00:00",
+      "last_checked_at": "2026-12-22T05:51:32+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Light Blue Sunray",
@@ -71,7 +71,7 @@
     },
     "pid:1111": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:48+00:00",
+      "last_checked_at": "2026-12-22T05:51:34+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Green (HQ)",
@@ -80,7 +80,7 @@
     },
     "pid:1112": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:49+00:00",
+      "last_checked_at": "2026-12-22T05:51:35+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Pink Sunray",
@@ -89,7 +89,7 @@
     },
     "pid:1148": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:51+00:00",
+      "last_checked_at": "2026-12-22T05:51:37+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Silver",
@@ -98,7 +98,7 @@
     },
     "pid:1153": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:52+00:00",
+      "last_checked_at": "2026-12-22T05:51:38+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Kohinoor Quartz B1 Black",
@@ -107,7 +107,7 @@
     },
     "pid:1161": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:22:05+00:00",
+      "last_checked_at": "2026-12-22T05:51:51+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 2,
       "name": "HMT Sangam MGSS 05A White",
@@ -116,7 +116,7 @@
     },
     "pid:1171": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:54+00:00",
+      "last_checked_at": "2026-12-22T05:51:40+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 2,
       "name": "HMT Kohinoor Quartz B1 Dark Blue Sunray",
@@ -132,7 +132,7 @@
     },
     "pid:154": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:55+00:00",
+      "last_checked_at": "2026-12-22T05:51:42+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 5,
       "name": "HMT Stellar DASS 04 Turquoise Blue (Open Heart)",
@@ -141,7 +141,7 @@
     },
     "pid:243": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:57+00:00",
+      "last_checked_at": "2026-12-22T05:51:43+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 2,
       "name": "HMT Sangam MGSS 05 Blue",
@@ -150,7 +150,7 @@
     },
     "pid:244": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:21:59+00:00",
+      "last_checked_at": "2026-12-22T05:51:45+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 2,
       "name": "HMT Sangam MGSS 05 White",
@@ -159,7 +159,7 @@
     },
     "pid:386": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:22:00+00:00",
+      "last_checked_at": "2026-12-22T05:51:46+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 2,
       "name": "HMT Sangam MGSS 05 Grey",
@@ -168,7 +168,7 @@
     },
     "pid:686": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:22:06+00:00",
+      "last_checked_at": "2026-12-22T05:51:52+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 2,
       "name": "HMT Tareeq Quartz Turquoise Blue",
@@ -177,7 +177,7 @@
     },
     "pid:687": {
       "available_qty": 0,
-      "last_checked_at": "2026-12-22T05:22:08+00:00",
+      "last_checked_at": "2026-12-22T05:51:54+00:00",
       "last_confirmed_status": "out_of_stock",
       "max_order_qty": 1,
       "name": "HMT Tareeq Quartz Sunray Blue",
