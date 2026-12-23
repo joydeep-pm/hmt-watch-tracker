@@ -129,7 +129,7 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             SCHED_FLAG="--scheduled"
           fi
-          python cloud_scan.py scan --watchlist watchlist.json --state .state/state.json $SCHED_FLAG --interval 30 --duration 480
+          python cloud_scan.py scan --watchlist watchlist.json --state .state/state.json $SCHED_FLAG --interval 15 --duration 480
 
       - name: Persist state to tracker-state branch
         if: steps.guard.outputs.should_run == 'true' && steps.scan.outcome == 'success'

@@ -80,9 +80,9 @@ jobs:
           SCHED_FLAG=""
           if [ "${{ github.event_name }}" = "schedule" ]; then
             SCHED_FLAG="--scheduled"
-            LOOP_ARGS="--interval 30 --duration 510"
+            LOOP_ARGS="--interval 15 --duration 510"
           elif [ "$MODE" = "scan" ] && [ "${{ inputs.duration || '0' }}" != "0" ]; then
-            LOOP_ARGS="--interval 30 --duration ${{ inputs.duration }}"
+            LOOP_ARGS="--interval 15 --duration ${{ inputs.duration }}"
           fi
           python cloud_scan.py "$MODE" --watchlist watchlist.json --state .state/state.json $SCHED_FLAG $LOOP_ARGS
 
