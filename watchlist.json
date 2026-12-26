@@ -24,6 +24,12 @@
       "enabled": true
     },
     {
+      "url": "https://www.hmtwatches.in/product-1111-hmt-kohinoor-quartz-b1-green-hq",
+      "name": "HMT Kohinoor Quartz B1 Green (HQ)",
+      "priority": "high",
+      "enabled": true
+    },
+    {
       "url": "https://www.hmtwatches.in/product-686-hmt-tareeq-quartz-turquoise-blue",
       "name": "HMT Tareeq Quartz Turquoise Blue",
       "priority": "high",
