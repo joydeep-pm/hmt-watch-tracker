@@ -22,6 +22,11 @@ on:
         required: false
         default: "0"
         type: string
+      chain_count:
+        description: "Back-to-back runs remaining after this one (0 = stop, max 40)"
+        required: false
+        default: "0"
+        type: string
 
 concurrency:
   group: hmt-watch-tracker
@@ -29,6 +34,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   monitor:
@@ -111,3 +117,68 @@ jobs:
             git commit -m "Initialize tracker state [skip ci]"
             git push origin tracker-state
           fi
+
+      - name: Chain next run if requested
+        if: github.event_name == 'workflow_dispatch' && (inputs.mode || 'scan') == 'scan' && steps.scan.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHAIN_RAW: ${{ inputs.chain_count || '0' }}
+          DURATION_RAW: ${{ inputs.duration || '570' }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, subprocess, sys
+
+          raw_chain = str(os.environ.get("CHAIN_RAW", "0")).strip()
+          if not raw_chain.isdigit():
+              print(f"Invalid chain_count={raw_chain!r}; stopping chain.")
+              sys.exit(0)
+          remaining = min(40, int(raw_chain))
+          if remaining <= 0:
+              print("chain_count is 0; no follow-up run requested.")
+              sys.exit(0)
+
+          # Stop immediately if rate-limit cooldown is active
+          state_path = ".state/state.json"
+          if os.path.exists(state_path):
+              try:
+                  state = json.loads(open(state_path, encoding="utf-8").read())
+                  cd = state.get("cooldown_until")
+                  if cd:
+                      cd_dt = datetime.datetime.fromisoformat(cd.replace("Z", "+00:00"))
+                      if cd_dt > datetime.datetime.now(datetime.timezone.utc):
+                          print(f"Cooldown active until {cd}; stopping chain.")
+                          sys.exit(0)
+              except Exception as exc:
+                  print(f"Warning: could not read state cooldown ({exc})")
+
+          # Stop outside IST active hours (09:00–22:00)
+          ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+          now_ist = datetime.datetime.now(ist)
+          start_h, end_h = 9, 22
+          if os.path.exists("watchlist.json"):
+              try:
+                  wl = json.loads(open("watchlist.json", encoding="utf-8").read())
+                  ah = wl.get("active_hours_ist") or {}
+                  if ah.get("enabled", True):
+                      start_h = int(str(ah.get("start", "09:00")).split(":")[0])
+                      end_h = int(str(ah.get("end", "22:00")).split(":")[0])
+              except Exception:
+                  pass
+          if not (start_h <= now_ist.hour < end_h):
+              print(f"Outside IST active hours ({now_ist.strftime('%H:%M')} IST); stopping chain.")
+              sys.exit(0)
+
+          next_count = remaining - 1
+          duration = str(os.environ.get("DURATION_RAW", "570")).strip() or "570"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          print(f"Queueing next chained run (remaining after this: {next_count}, duration={duration}s)")
+          subprocess.check_call(
+              [
+                  "gh", "workflow", "run", "hmt_tracker.yml",
+                  "-R", repo,
+                  "-f", "mode=scan",
+                  "-f", f"duration={duration}",
+                  "-f", f"chain_count={next_count}",
+              ]
+          )
+          PY
